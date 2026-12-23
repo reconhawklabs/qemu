@@ -13,6 +13,7 @@ tests = {
   'check-json-parser': [],
   'check-qlit': [],
   'test-error-report': [],
+  'test-edid': [files('../../hw/display/edid-generate.c')],
   'test-qobject-output-visitor': [testqapi],
   'test-clone-visitor': [testqapi],
   'test-qobject-input-visitor': [testqapi],
