@@ -43,6 +43,9 @@
 #endif
 #include "trace.h"
 
+/* 60 pictures a second, instead of GUI_REFRESH_INTERVAL_DEFAULT's 33 */
+#define DBUS_REFRESH_INTERVAL_MS 16
+
 static void dbus_gfx_switch(DisplayChangeListener *dcl,
                             struct DisplaySurface *new_surface);
 
@@ -1286,6 +1289,12 @@ dbus_display_listener_new(const char *bus_name,
         ops = &dbus_gl_dcl_ops;
     }
 #endif
+    /*
+     * Only devices that are drawn from the refresh timer are bound by it (VGA
+     * and the firmware's framebuffer, before a guest driver takes over):
+     * virtio-gpu sends its updates when the guest flushes them.
+     */
+    ddl->dcl.update_interval = DBUS_REFRESH_INTERVAL_MS;
     qemu_console_register_listener(con, &ddl->dcl, ops);
 
     return ddl;
