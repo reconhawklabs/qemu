@@ -37,6 +37,7 @@ libqos_srcs = files(
         'virtio-blk.c',
         'vhost-user-blk.c',
         'virtio-mmio.c',
+        'virtio-gpu.c',
         'virtio-net.c',
         'virtio-pci.c',
         'virtio-pci-modern.c',

@@ -1291,6 +1291,17 @@ static void virtio_gpu_handle_cursor(VirtIODevice *vdev, VirtQueue *vq)
 static void virtio_gpu_cursor_bh(void *opaque)
 {
     VirtIOGPU *g = opaque;
+    VirtIOGPUClass *vgc = VIRTIO_GPU_GET_CLASS(g);
+
+    /*
+     * A cursor update refers to an image that the driver uploads with control
+     * queue commands.  The specification asks the driver to wait for those to
+     * complete before it sends the update, but not every driver does (the
+     * Windows one queues both and notifies both), and this bottom half can
+     * run before the control queue's.  Process the control commands that are
+     * already queued first, so that the update sees the image they uploaded.
+     */
+    vgc->handle_ctrl(VIRTIO_DEVICE(g), g->ctrl_vq);
     virtio_gpu_handle_cursor(&g->parent_obj.parent_obj, g->cursor_vq);
 }
 

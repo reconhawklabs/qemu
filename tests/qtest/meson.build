@@ -329,6 +329,7 @@ qos_test_ss.add(
   'virtio-test.c',
   'virtio-blk-test.c',
   'virtio-net-test.c',
+  'virtio-gpu-test.c',
   'virtio-rng-test.c',
   'virtio-scsi-test.c',
   'virtio-iommu-test.c',

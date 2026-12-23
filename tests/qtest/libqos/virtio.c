@@ -396,6 +396,23 @@ void qvirtqueue_set_avail_idx(QTestState *qts, QVirtioDevice *d,
     qvirtio_writew(d, qts, vq->avail + 2, idx);
 }
 
+/*
+ * qvirtqueue_make_available:
+ * Publish @free_head in the available ring like qvirtqueue_kick(), but do not
+ * notify the device.
+ */
+void qvirtqueue_make_available(QTestState *qts, QVirtioDevice *d,
+                               QVirtQueue *vq, uint32_t free_head)
+{
+    /* vq->avail->idx */
+    uint16_t idx = qvirtio_readw(d, qts, vq->avail + 2);
+
+    /* vq->avail->ring[idx % vq->size] */
+    qvirtio_writew(d, qts, vq->avail + 4 + (2 * (idx % vq->size)), free_head);
+
+    qvirtqueue_set_avail_idx(qts, d, vq, idx + 1);
+}
+
 void qvirtqueue_kick(QTestState *qts, QVirtioDevice *d, QVirtQueue *vq,
                      uint32_t free_head)
 {
