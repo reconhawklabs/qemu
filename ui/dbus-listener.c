@@ -79,6 +79,7 @@ struct _DBusDisplayListener {
 
     bool ds_mapped;
     bool can_share_map;
+    bool ds_map_refused;
 
 #ifdef WIN32
     QemuDBusDisplay1ListenerWin32Map *map_proxy;
@@ -548,7 +549,8 @@ static bool dbus_scanout_map(DBusDisplayListener *ddl)
         return true;
     }
 
-    if (!ddl->can_share_map || ddl->ds->share_handle == SHAREABLE_NONE) {
+    if (!ddl->can_share_map || ddl->ds_map_refused ||
+        ddl->ds->share_handle == SHAREABLE_NONE) {
         return false;
     }
 
@@ -575,7 +577,13 @@ static bool dbus_scanout_map(DBusDisplayListener *ddl)
             NULL,
             &err)) {
         g_debug("Failed to call ScanoutMap: %s", err->message);
-        ddl->can_share_map = false;
+        /*
+         * This surface is sent in the messages from now on: every further
+         * try could block for the timeout again.  The listener is not given
+         * up on, though: one late or failed answer says nothing about the
+         * next surface, which is offered as a map again.
+         */
+        ddl->ds_map_refused = true;
         return false;
     }
 
@@ -890,6 +898,7 @@ static void dbus_gfx_switch(DisplayChangeListener *dcl,
 
     ddl->ds = new_surface;
     ddl->ds_share = SHARE_KIND_NONE;
+    ddl->ds_map_refused = false;
     ddl->ds_scanout_pending = true;
 }
 

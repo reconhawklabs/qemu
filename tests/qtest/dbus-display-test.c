@@ -10,6 +10,7 @@
 #include "qobject/qdict.h"
 #include "qobject/qstring.h"
 #include "ui/dbus-display1.h"
+#include "hw/display/bochs-vbe.h"
 
 static GDBusConnection*
 test_dbus_p2p_from_fd(int fd)
@@ -94,7 +95,18 @@ typedef struct TestDBusConsoleRegister {
     GDBusConnection *listener_conn;
     GDBusObjectManagerServer *server;
     bool with_map;
+    /* map-retry: the first ScanoutMap is refused */
+    bool refuse_first_map;
+    bool new_surface;
+    bool inline_new_surface;
+    int map_calls;
 } TestDBusConsoleRegister;
+
+/* the x86 I/O ports of the VGA device's VBE registers */
+#define VBE_IOPORT_INDEX 0x1ce
+#define VBE_IOPORT_DATA 0x1cf
+#define NEW_SURFACE_WIDTH 640
+#define NEW_SURFACE_HEIGHT 480
 
 static gboolean listener_handle_scanout(
     QemuDBusDisplay1Listener *object,
@@ -107,6 +119,18 @@ static gboolean listener_handle_scanout(
     TestDBusConsoleRegister *test)
 {
     qemu_dbus_display1_listener_complete_scanout(object, invocation);
+
+    if (test->refuse_first_map) {
+        if (!test->new_surface) {
+            /* the first surface, sent in the message after its refused map */
+            g_main_loop_quit(test->loop);
+        } else if (arg_width == NEW_SURFACE_WIDTH) {
+            /* the new surface was not offered as a map */
+            test->inline_new_surface = true;
+            g_main_loop_quit(test->loop);
+        }
+        return DBUS_METHOD_INVOCATION_HANDLED;
+    }
 
     if (!test->with_map) {
         g_main_loop_quit(test->loop);
@@ -133,6 +157,13 @@ static gboolean listener_handle_scanout_map(
     g_autoptr(GError) error = NULL;
     void *addr = NULL;
     size_t len = arg_height * arg_stride;
+
+    test->map_calls++;
+    if (test->refuse_first_map && test->map_calls == 1) {
+        g_dbus_method_invocation_return_error_literal(
+            invocation, G_DBUS_ERROR, G_DBUS_ERROR_FAILED, "not this time");
+        return DBUS_METHOD_INVOCATION_HANDLED;
+    }
 
     g_assert_cmpuint(g_unix_fd_list_get_length(fd_list), ==, 1);
     fd = g_unix_fd_list_get(fd_list, handle, &error);
@@ -226,6 +257,12 @@ test_dbus_p2p_server_setup_thread(gpointer data)
     return test_dbus_p2p_from_fd(GPOINTER_TO_INT(data));
 }
 
+static void vbe_write(QTestState *qts, uint16_t index, uint16_t value)
+{
+    qtest_outw(qts, VBE_IOPORT_INDEX, index);
+    qtest_outw(qts, VBE_IOPORT_DATA, value);
+}
+
 static void
 test_dbus_display_console(const void* data)
 {
@@ -235,7 +272,11 @@ test_dbus_display_console(const void* data)
     g_autoptr(GMainLoop) loop = NULL;
     QTestState *qts = NULL;
     int pair[2];
-    TestDBusConsoleRegister test = { 0, .with_map = GPOINTER_TO_INT(data) };
+    TestDBusConsoleRegister test = {
+        0,
+        .with_map = GPOINTER_TO_INT(data) != 0,
+        .refuse_first_map = GPOINTER_TO_INT(data) == 2,
+    };
 #ifdef WIN32
     WSAPROTOCOL_INFOW info;
     g_autoptr(GVariant) listener = NULL;
@@ -298,6 +339,28 @@ test_dbus_display_console(const void* data)
         &test);
 
     g_main_loop_run(loop);
+
+    if (test.refuse_first_map) {
+        /*
+         * A listener that could not take one surface as a map is offered the
+         * next surface as a map again.  A 16 bpp VBE mode makes the VGA device
+         * allocate a new surface.
+         */
+        g_assert_cmpint(test.map_calls, ==, 1);
+        test.new_surface = true;
+        vbe_write(qts, VBE_DISPI_INDEX_ENABLE, VBE_DISPI_DISABLED);
+        vbe_write(qts, VBE_DISPI_INDEX_XRES, NEW_SURFACE_WIDTH);
+        vbe_write(qts, VBE_DISPI_INDEX_YRES, NEW_SURFACE_HEIGHT);
+        vbe_write(qts, VBE_DISPI_INDEX_BPP, 16);
+        vbe_write(qts, VBE_DISPI_INDEX_ENABLE,
+                  VBE_DISPI_ENABLED | VBE_DISPI_LFB_ENABLED);
+        /* no firmware has run: turn the screen on (attribute controller) */
+        qtest_inb(qts, 0x3da);
+        qtest_outb(qts, 0x3c0, 0x20);
+        g_main_loop_run(loop);
+        g_assert_false(test.inline_new_surface);
+        g_assert_cmpint(test.map_calls, ==, 2);
+    }
 
     g_clear_object(&test.server);
     g_clear_object(&test.listener_conn);
@@ -462,6 +525,10 @@ main(int argc, char **argv)
     qtest_add_func("/dbus-display/vm", test_dbus_display_vm);
     qtest_add_data_func("/dbus-display/console", GINT_TO_POINTER(false), test_dbus_display_console);
     qtest_add_data_func("/dbus-display/console/map", GINT_TO_POINTER(true), test_dbus_display_console);
+#ifndef WIN32
+    qtest_add_data_func("/dbus-display/console/map-retry", GINT_TO_POINTER(2),
+                        test_dbus_display_console);
+#endif
     qtest_add_func("/dbus-display/keyboard", test_dbus_display_keyboard);
     if (qtest_has_machine("q35") && qtest_has_device("bochs-display")) {
         qtest_add_func("/dbus-display/hotplug", test_dbus_display_hotplug);

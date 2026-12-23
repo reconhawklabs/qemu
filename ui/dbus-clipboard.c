@@ -148,11 +148,16 @@ dbus_clipboard_qemu_request(QemuClipboardInfo *info,
     }
 
     if (dpy->clipboard_proxy) {
+        /*
+         * This call blocks the main loop until the client has answered: a
+         * client that does not answer must not stop the VM for good.
+         */
         if (!qemu_dbus_display1_clipboard_call_request_sync(
                 dpy->clipboard_proxy,
                 info->selection,
                 mimes,
-                G_DBUS_CALL_FLAGS_NONE, -1, &mime, &v_data, NULL, &err)) {
+                G_DBUS_CALL_FLAGS_NONE, DBUS_DEFAULT_TIMEOUT,
+                &mime, &v_data, NULL, &err)) {
             error_report("Failed to request clipboard: %s", err->message);
             return;
         }

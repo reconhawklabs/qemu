@@ -372,20 +372,31 @@ dbus_read(HWVoiceIn *hw, void *buf, size_t size)
     g_hash_table_iter_init(&iter, da->in_listeners);
     while (g_hash_table_iter_next(&iter, NULL, (void **)&listener)) {
         g_autoptr(GVariant) v_data = NULL;
+        g_autoptr(GError) err = NULL;
         const char *data;
         gsize n = 0;
 
+        /*
+         * This call blocks the main loop until the listener has answered, and
+         * it is made at every audio timer tick.
+         */
         if (qemu_dbus_display1_audio_in_listener_call_read_sync(
                 listener,
                 (uintptr_t)hw,
                 size,
-                G_DBUS_CALL_FLAGS_NONE, -1,
-                &v_data, NULL, NULL)) {
+                G_DBUS_CALL_FLAGS_NONE, DBUS_DEFAULT_TIMEOUT,
+                &v_data, NULL, &err)) {
             data = g_variant_get_fixed_array(v_data, &n, 1);
             g_warn_if_fail(n <= size);
             size = MIN(n, size);
             memcpy(buf, data, size);
             break;
+        }
+        if (g_error_matches(err, G_IO_ERROR, G_IO_ERROR_TIMED_OUT)) {
+            /* it would hold up the VM for the timeout at every tick */
+            warn_report("dbus: audio input listener does not answer, "
+                        "removing it");
+            g_hash_table_iter_remove(&iter);
         }
     }
 
