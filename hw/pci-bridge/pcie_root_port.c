@@ -63,8 +63,8 @@ static void rp_realize(PCIDevice *d, Error **errp)
 {
     PCIEPort *p = PCIE_PORT(d);
     PCIESlot *s = PCIE_SLOT(d);
-    PCIDeviceClass *dc = PCI_DEVICE_GET_CLASS(d);
     PCIERootPortClass *rpc = PCIE_ROOT_PORT_GET_CLASS(d);
+    uint16_t svid, ssid;
     int rc;
 
     pci_config_set_interrupt_pin(d->config, 1);
@@ -75,8 +75,12 @@ static void rp_realize(PCIDevice *d, Error **errp)
     }
     pcie_port_init_reg(d);
 
-    rc = pci_bridge_ssvid_init(d, rpc->ssvid_offset, dc->vendor_id,
-                               rpc->ssid, errp);
+    /* As for other devices: configured, else what the port always showed */
+    svid = d->id_default_sub_vendor == UINT32_MAX
+           ? pci_get_word(d->config + PCI_VENDOR_ID) : d->id_default_sub_vendor;
+    ssid = d->id_default_sub_device == UINT32_MAX
+           ? rpc->ssid : d->id_default_sub_device;
+    rc = pci_bridge_ssvid_init(d, rpc->ssvid_offset, svid, ssid, errp);
     if (rc < 0) {
         error_append_hint(errp, "Can't init SSV ID, error %d\n", rc);
         goto err_bridge;
