@@ -218,6 +218,8 @@ static const TypeInfo ide_hd_info = {
 
 static const Property ide_cd_properties[] = {
     DEFINE_IDE_DEV_PROPERTIES(),
+    DEFINE_PROP_STRING("x-inquiry-vendor", IDEDrive, dev.atapi_vendor),
+    DEFINE_PROP_STRING("x-inquiry-product", IDEDrive, dev.atapi_product),
 };
 
 static void ide_cd_class_init(ObjectClass *klass, const void *data)

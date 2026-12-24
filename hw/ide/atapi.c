@@ -701,6 +701,7 @@ static void cmd_inquiry(IDEState *s, uint8_t *buf)
     unsigned idx = 0;
     unsigned size_idx;
     unsigned preamble_len;
+    IDEDevice *dev = s->unit ? s->bus->slave : s->bus->master;
 
     /* If the EVPD (Enable Vital Product Data) bit is set in byte 1,
      * we are being asked for a specific page of info indicated by byte 2. */
@@ -786,8 +787,10 @@ static void cmd_inquiry(IDEState *s, uint8_t *buf)
         buf[5] = 0;    /* reserved */
         buf[6] = 0;    /* reserved */
         buf[7] = 0;    /* reserved */
-        padstr8(buf + 8, 8, "QEMU");
-        padstr8(buf + 16, 16, "QEMU DVD-ROM");
+        padstr8(buf + 8, 8, dev && dev->atapi_vendor ?
+                            dev->atapi_vendor : "QEMU");
+        padstr8(buf + 16, 16, dev && dev->atapi_product ?
+                              dev->atapi_product : "QEMU DVD-ROM");
         padstr8(buf + 32, 4, s->version);
         idx = 36;
     }

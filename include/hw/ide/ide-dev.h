@@ -155,6 +155,8 @@ struct IDEDevice {
     char *version;
     char *serial;
     char *model;
+    char *atapi_vendor;
+    char *atapi_product;
     uint64_t wwn;
     /*
      * 0x0000        - rotation rate not reported
