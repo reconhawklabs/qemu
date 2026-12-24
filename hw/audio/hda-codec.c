@@ -187,6 +187,8 @@ struct HDAAudioState {
     /* properties */
     uint32_t debug;
     bool     mixer;
+    uint32_t id_vendor; /* vendor and device id; 0: the codec's own */
+    uint32_t id_subsystem;
 };
 
 static inline uint32_t hda_bytes_per_second(HDAAudioStream *st)
@@ -477,10 +479,16 @@ static void hda_audio_command(HDACodecDevice *hda, uint32_t nid, uint32_t data)
         if (param == NULL) {
             goto fail;
         }
-        hda_codec_response(hda, true, param->val);
+        response = param->val;
+        if (payload == AC_PAR_VENDOR_ID && a->id_vendor) {
+            response = a->id_vendor;
+        } else if (payload == AC_PAR_SUBSYSTEM_ID && a->id_subsystem) {
+            response = a->id_subsystem;
+        }
+        hda_codec_response(hda, true, response);
         break;
     case AC_VERB_GET_SUBSYSTEM_ID:
-        hda_codec_response(hda, true, a->desc->iid);
+        hda_codec_response(hda, true, a->id_subsystem ?: a->desc->iid);
         break;
 
     /* all functions */
@@ -800,6 +808,8 @@ static const Property hda_audio_properties[] = {
     DEFINE_AUDIO_PROPERTIES(HDAAudioState, audio_be),
     DEFINE_PROP_UINT32("debug", HDAAudioState, debug,   0),
     DEFINE_PROP_BOOL("mixer", HDAAudioState, mixer,  true),
+    DEFINE_PROP_UINT32("x-vendor-id", HDAAudioState, id_vendor, 0),
+    DEFINE_PROP_UINT32("x-subsystem-id", HDAAudioState, id_subsystem, 0),
 };
 
 static void hda_audio_init_output(HDACodecDevice *hda, Error **errp)
