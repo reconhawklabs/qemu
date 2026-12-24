@@ -187,6 +187,13 @@ struct PCIDevice {
     uint32_t max_bounce_buffer_size;
 
     char *sriov_pf;
+
+    /* Identity shown to the guest; UINT32_MAX keeps the device's own value */
+    uint32_t id_vendor;
+    uint32_t id_device;
+    uint32_t id_revision;
+    uint32_t id_default_sub_vendor;
+    uint32_t id_default_sub_device;
 };
 
 static inline int pci_intx(PCIDevice *pci_dev)

@@ -104,6 +104,14 @@ static const Property pci_props[] = {
     DEFINE_PROP_STRING("sriov-pf", PCIDevice, sriov_pf),
     DEFINE_PROP_BIT("x-pcie-ext-tag", PCIDevice, cap_present,
                     QEMU_PCIE_EXT_TAG_BITNR, true),
+    DEFINE_PROP_UINT32("x-id-vendor", PCIDevice, id_vendor, UINT32_MAX),
+    DEFINE_PROP_UINT32("x-id-device", PCIDevice, id_device, UINT32_MAX),
+    DEFINE_PROP_UINT32("x-id-revision", PCIDevice, id_revision, UINT32_MAX),
+    /* Only for devices that have no subsystem id of their own */
+    DEFINE_PROP_UINT32("x-default-sub-vendor-id", PCIDevice,
+                       id_default_sub_vendor, UINT32_MAX),
+    DEFINE_PROP_UINT32("x-default-sub-device-id", PCIDevice,
+                       id_default_sub_device, UINT32_MAX),
     { .name = "busnr", .info = &prop_pci_busnr },
 };
 
@@ -973,12 +981,19 @@ int pci_device_load(PCIDevice *s, QEMUFile *f)
     return ret;
 }
 
+static uint32_t pci_id_or(uint32_t configured, uint32_t own)
+{
+    return configured == UINT32_MAX ? own : configured;
+}
+
 static void pci_set_default_subsystem_id(PCIDevice *pci_dev)
 {
     pci_set_word(pci_dev->config + PCI_SUBSYSTEM_VENDOR_ID,
-                 pci_default_sub_vendor_id);
+                 pci_id_or(pci_dev->id_default_sub_vendor,
+                           pci_default_sub_vendor_id));
     pci_set_word(pci_dev->config + PCI_SUBSYSTEM_ID,
-                 pci_default_sub_device_id);
+                 pci_id_or(pci_dev->id_default_sub_device,
+                           pci_default_sub_device_id));
 }
 
 /*
@@ -1421,9 +1436,12 @@ static PCIDevice *do_pci_register_device(PCIDevice *pci_dev,
     pci_dev->irq_state = 0;
     pci_config_alloc(pci_dev);
 
-    pci_config_set_vendor_id(pci_dev->config, pc->vendor_id);
-    pci_config_set_device_id(pci_dev->config, pc->device_id);
-    pci_config_set_revision(pci_dev->config, pc->revision);
+    pci_config_set_vendor_id(pci_dev->config,
+                             pci_id_or(pci_dev->id_vendor, pc->vendor_id));
+    pci_config_set_device_id(pci_dev->config,
+                             pci_id_or(pci_dev->id_device, pc->device_id));
+    pci_config_set_revision(pci_dev->config,
+                            pci_id_or(pci_dev->id_revision, pc->revision));
     pci_config_set_class(pci_dev->config, pc->class_id);
 
     if (!is_bridge) {
