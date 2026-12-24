@@ -390,14 +390,16 @@ void qemu_edid_generate(uint8_t *edid, size_t size,
     uint32_t refresh_rate = info->refresh_rate ? info->refresh_rate : 60000;
     uint32_t dpi = 100; /* if no width_mm/height_mm */
     uint32_t large_screen = 0;
+    const char *vendor = info->vendor;
+    const char *name = info->name;
 
     /* =============== set defaults  =============== */
 
-    if (!info->vendor || strlen(info->vendor) != 3) {
-        info->vendor = "RHT";
+    if (vendor == NULL || strlen(vendor) != 3) {
+        vendor = "RHT";
     }
-    if (!info->name) {
-        info->name = "QEMU Monitor";
+    if (!name) {
+        name = "QEMU Monitor";
     }
     if (!info->prefx) {
         info->prefx = 1280;
@@ -446,18 +448,18 @@ void qemu_edid_generate(uint8_t *edid, size_t size,
     edid[7] = 0x00;
 
     /* manufacturer id, product code, serial number */
-    uint16_t vendor_id = ((((info->vendor[0] - '@') & 0x1f) << 10) |
-                          (((info->vendor[1] - '@') & 0x1f) <<  5) |
-                          (((info->vendor[2] - '@') & 0x1f) <<  0));
-    uint16_t model_nr = 0x1234;
+    uint16_t vendor_id = ((((vendor[0] - '@') & 0x1f) << 10) |
+                          (((vendor[1] - '@') & 0x1f) <<  5) |
+                          (((vendor[2] - '@') & 0x1f) <<  0));
+    uint16_t model_nr = info->product ?: 0x1234;
     uint32_t serial_nr = info->serial ? atoi(info->serial) : 0;
     stw_be_p(edid +  8, vendor_id);
     stw_le_p(edid + 10, model_nr);
     stl_le_p(edid + 12, serial_nr);
 
     /* manufacture week and year */
-    edid[16] = 42;
-    edid[17] = 2014 - 1990;
+    edid[16] = info->week ?: 42;
+    edid[17] = (info->year ?: 2014) - 1990;
 
     /* edid version */
     edid[18] = 1;
@@ -516,8 +518,8 @@ void qemu_edid_generate(uint8_t *edid, size_t size,
     edid_desc_ranges(desc);
     desc = edid_desc_next(edid, dta, desc);
 
-    if (desc && info->name) {
-        edid_desc_text(desc, 0xfc, info->name);
+    if (desc) {
+        edid_desc_text(desc, 0xfc, name);
         desc = edid_desc_next(edid, dta, desc);
     }
 
