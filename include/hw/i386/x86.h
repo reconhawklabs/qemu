@@ -17,6 +17,7 @@
 #ifndef HW_I386_X86_H
 #define HW_I386_X86_H
 
+#include "hw/firmware/smbios.h"
 #include "exec/hwaddr.h"
 #include "system/memory.h"
 
@@ -79,6 +80,14 @@ struct X86MachineState {
 
     char *oem_id;
     char *oem_table_id;
+
+    /* Identity shown to the guest; every default is what QEMU always showed */
+    char *id_creator;
+    uint32_t id_creator_rev;
+    uint32_t id_oem_rev;
+    bool id_waet;
+    bool id_fw_cfg_node;
+    SmbiosIdentity id_smbios;
     /*
      * Address space used by IOAPIC device. All IOAPIC interrupts
      * will be translated to MSI messages in the address space.

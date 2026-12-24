@@ -111,6 +111,8 @@ static struct {
     uint16_t speed;
 } type17;
 
+static bool smbios_hardware_values;
+
 static QEnumLookup type41_kind_lookup = {
     .array = (const char *const[]) {
         "other",
@@ -726,6 +728,12 @@ static void smbios_build_type_4_table(MachineState *ms, unsigned instance,
 
     t->processor_characteristics = cpu_to_le16(0x02); /* Unknown */
     t->processor_family2 = cpu_to_le16(type4.processor_family);
+    if (smbios_hardware_values) {
+        t->voltage = 0x80 | 12; /* 1.2 V now */
+        t->external_clock = cpu_to_le16(100); /* MHz */
+        /* 64-bit, multi-core, execute protection, power/performance control */
+        t->processor_characteristics = cpu_to_le16(0xac);
+    }
 
     if (tbl_len == SMBIOS_TYPE_4_LEN_V30) {
         t->core_count2 = t->core_enabled2 = cpu_to_le16(cores_per_socket);
@@ -909,6 +917,17 @@ static void smbios_build_type_17_table(unsigned instance, uint64_t size)
     t->minimum_voltage = cpu_to_le16(0); /* Unknown */
     t->maximum_voltage = cpu_to_le16(0); /* Unknown */
     t->configured_voltage = cpu_to_le16(0); /* Unknown */
+    if (smbios_hardware_values) {
+        t->total_width = cpu_to_le16(64);
+        t->data_width = cpu_to_le16(64);
+        t->memory_type = 0x1a; /* DDR4 */
+        t->type_detail = cpu_to_le16(0x4080); /* Synchronous, Unbuffered */
+        t->speed = cpu_to_le16(type17.speed ?: 3200);
+        t->configured_clock_speed = t->speed;
+        t->minimum_voltage = cpu_to_le16(1200); /* mV */
+        t->maximum_voltage = cpu_to_le16(1200);
+        t->configured_voltage = cpu_to_le16(1200);
+    }
 
     SMBIOS_BUILD_TABLE_POST;
 }
@@ -1020,6 +1039,22 @@ void smbios_set_default_processor_family(uint16_t processor_family)
     if (type4.processor_family <= 0x01) {
         type4.processor_family = processor_family;
     }
+}
+
+/* Before smbios_set_defaults() */
+void smbios_set_identity(const SmbiosIdentity *id)
+{
+    SMBIOS_SET_DEFAULT(type4.manufacturer, id->cpu_manufacturer);
+    SMBIOS_SET_DEFAULT(type4.version, id->cpu_version);
+    SMBIOS_SET_DEFAULT(type4.sock_pfx, id->cpu_socket);
+    SMBIOS_SET_DEFAULT(type17.manufacturer, id->memory_manufacturer);
+    SMBIOS_SET_DEFAULT(type17.part, id->memory_part);
+    SMBIOS_SET_DEFAULT(type17.serial, id->memory_serial);
+    SMBIOS_SET_DEFAULT(type17.loc_pfx, id->memory_slot);
+    if (!id->vm_bit) {
+        smbios_type0.vm = false;
+    }
+    smbios_hardware_values = id->hardware_values;
 }
 
 void smbios_set_defaults(const char *manufacturer, const char *product,

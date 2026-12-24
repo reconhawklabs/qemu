@@ -1735,6 +1735,18 @@ Aml *aml_object_type(Aml *object)
     return var;
 }
 
+static char acpi_creator_id[4 + 1] = "BXPC";
+static uint32_t acpi_creator_rev = 1;
+static uint32_t acpi_oem_rev = 1;
+
+void acpi_set_table_creator(const char *id, uint32_t creator_rev,
+                            uint32_t oem_rev)
+{
+    pstrcpy(acpi_creator_id, sizeof(acpi_creator_id), id);
+    acpi_creator_rev = creator_rev;
+    acpi_oem_rev = oem_rev;
+}
+
 void acpi_table_begin(AcpiTable *desc, GArray *array)
 {
 
@@ -1757,9 +1769,9 @@ void acpi_table_begin(AcpiTable *desc, GArray *array)
     build_append_padded_str(array, desc->oem_id, 6, '\0'); /* OEMID */
     /* OEM Table ID */
     build_append_padded_str(array, desc->oem_table_id, 8, '\0');
-    build_append_int_noprefix(array, 1, 4); /* OEM Revision */
-    g_array_append_vals(array, ACPI_BUILD_APPNAME8, 4); /* Creator ID */
-    build_append_int_noprefix(array, 1, 4); /* Creator Revision */
+    build_append_int_noprefix(array, acpi_oem_rev, 4); /* OEM Revision */
+    build_append_padded_str(array, acpi_creator_id, 4, '\0'); /* Creator ID */
+    build_append_int_noprefix(array, acpi_creator_rev, 4); /* Creator Revision */
 }
 
 void acpi_table_end(BIOSLinker *linker, AcpiTable *desc)

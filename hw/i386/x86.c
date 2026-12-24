@@ -357,6 +357,54 @@ static int x86_kvm_type(MachineState *ms, const char *vm_type)
     return kvm_enabled() ? kvm_get_vm_type(ms) : 0;
 }
 
+#define X86_ID_STRING(_field, _max)                                          \
+static char *x86_get_##_field(Object *obj, Error **errp)                     \
+{                                                                            \
+    return g_strdup(X86_MACHINE(obj)->X86_ID_FIELD_##_field);                \
+}                                                                            \
+static void x86_set_##_field(Object *obj, const char *value, Error **errp)   \
+{                                                                            \
+    if (strlen(value) > _max) {                                              \
+        error_setg(errp, "at most %d characters", _max);                     \
+        return;                                                              \
+    }                                                                        \
+    g_free(X86_MACHINE(obj)->X86_ID_FIELD_##_field);                         \
+    X86_MACHINE(obj)->X86_ID_FIELD_##_field = g_strdup(value);               \
+}
+#define X86_ID_BOOL(_field)                                                  \
+static bool x86_get_##_field(Object *obj, Error **errp)                      \
+{                                                                            \
+    return X86_MACHINE(obj)->X86_ID_FIELD_##_field;                          \
+}                                                                            \
+static void x86_set_##_field(Object *obj, bool value, Error **errp)          \
+{                                                                            \
+    X86_MACHINE(obj)->X86_ID_FIELD_##_field = value;                         \
+}
+#define X86_ID_FIELD_creator             id_creator
+#define X86_ID_FIELD_cpu_manufacturer    id_smbios.cpu_manufacturer
+#define X86_ID_FIELD_cpu_version         id_smbios.cpu_version
+#define X86_ID_FIELD_cpu_socket          id_smbios.cpu_socket
+#define X86_ID_FIELD_memory_manufacturer id_smbios.memory_manufacturer
+#define X86_ID_FIELD_memory_part         id_smbios.memory_part
+#define X86_ID_FIELD_memory_serial       id_smbios.memory_serial
+#define X86_ID_FIELD_memory_slot         id_smbios.memory_slot
+#define X86_ID_FIELD_waet                id_waet
+#define X86_ID_FIELD_fw_cfg_node         id_fw_cfg_node
+#define X86_ID_FIELD_vm_bit              id_smbios.vm_bit
+#define X86_ID_FIELD_hardware_values     id_smbios.hardware_values
+X86_ID_STRING(creator, 4)
+X86_ID_STRING(cpu_manufacturer, 64)
+X86_ID_STRING(cpu_version, 64)
+X86_ID_STRING(cpu_socket, 32)
+X86_ID_STRING(memory_manufacturer, 64)
+X86_ID_STRING(memory_part, 64)
+X86_ID_STRING(memory_serial, 64)
+X86_ID_STRING(memory_slot, 32)
+X86_ID_BOOL(waet)
+X86_ID_BOOL(fw_cfg_node)
+X86_ID_BOOL(vm_bit)
+X86_ID_BOOL(hardware_values)
+
 static void x86_machine_initfn(Object *obj)
 {
     X86MachineState *x86ms = X86_MACHINE(obj);
@@ -368,6 +416,18 @@ static void x86_machine_initfn(Object *obj)
     x86ms->pci_irq_mask = ACPI_BUILD_PCI_IRQS;
     x86ms->oem_id = g_strndup(ACPI_BUILD_APPNAME6, 6);
     x86ms->oem_table_id = g_strndup(ACPI_BUILD_APPNAME8, 8);
+    x86ms->id_creator = g_strndup(ACPI_BUILD_APPNAME8, 4);
+    x86ms->id_creator_rev = 1;
+    x86ms->id_oem_rev = 1;
+    x86ms->id_waet = true;
+    x86ms->id_fw_cfg_node = true;
+    x86ms->id_smbios.vm_bit = true;
+    object_property_add_uint32_ptr(obj, "x-acpi-creator-revision",
+                                   &x86ms->id_creator_rev,
+                                   OBJ_PROP_FLAG_READWRITE);
+    object_property_add_uint32_ptr(obj, "x-acpi-oem-revision",
+                                   &x86ms->id_oem_rev,
+                                   OBJ_PROP_FLAG_READWRITE);
     x86ms->bus_lock_ratelimit = 0;
     x86ms->above_4g_mem_start = 4 * GiB;
 }
@@ -378,6 +438,7 @@ static void x86_machine_finalize(Object *obj)
 
     g_free(x86ms->oem_id);
     g_free(x86ms->oem_table_id);
+    g_free(x86ms->id_creator);
 }
 
 static void x86_machine_class_init(ObjectClass *oc, const void *data)
@@ -433,6 +494,25 @@ static void x86_machine_class_init(ObjectClass *oc, const void *data)
                                           "Override the default value of field OEM Table ID "
                                           "in ACPI table header."
                                           "The string may be up to 8 bytes in size");
+
+#define ADD_STR(_name, _field) \
+    object_class_property_add_str(oc, _name, x86_get_##_field, x86_set_##_field)
+#define ADD_BOOL(_name, _field) \
+    object_class_property_add_bool(oc, _name, x86_get_##_field, x86_set_##_field)
+    ADD_STR("x-acpi-creator-id", creator);
+    ADD_BOOL("x-acpi-waet", waet);
+    ADD_BOOL("x-acpi-fw-cfg", fw_cfg_node);
+    ADD_BOOL("x-smbios-vm-bit", vm_bit);
+    ADD_BOOL("x-smbios-hardware-values", hardware_values);
+    ADD_STR("x-smbios-cpu-manufacturer", cpu_manufacturer);
+    ADD_STR("x-smbios-cpu-version", cpu_version);
+    ADD_STR("x-smbios-cpu-socket", cpu_socket);
+    ADD_STR("x-smbios-memory-manufacturer", memory_manufacturer);
+    ADD_STR("x-smbios-memory-part", memory_part);
+    ADD_STR("x-smbios-memory-serial", memory_serial);
+    ADD_STR("x-smbios-memory-slot", memory_slot);
+#undef ADD_STR
+#undef ADD_BOOL
 
     object_class_property_add(oc, X86_MACHINE_BUS_LOCK_RATELIMIT, "uint64_t",
                                 x86_machine_get_bus_lock_ratelimit,

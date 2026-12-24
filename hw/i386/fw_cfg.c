@@ -75,6 +75,7 @@ void fw_cfg_build_smbios(PCMachineState *pcms, FWCfgState *fw_cfg,
     X86CPU *cpu = X86_CPU(ms->possible_cpus->cpus[0].cpu);
     int nr_e820;
 
+    smbios_set_identity(&X86_MACHINE(pcms)->id_smbios);
     if (pcmc->smbios_defaults) {
         /* These values are guest ABI, do not change */
         smbios_set_defaults("QEMU", mc->desc, mc->name);

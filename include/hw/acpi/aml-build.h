@@ -436,6 +436,9 @@ typedef struct AcpiTable {
  * @desc: ACPI table descriptor
  * @array: blob where the ACPI table will be composed/stored.
  */
+/* Creator id (4 characters), creator and OEM revision of the tables built from now on */
+void acpi_set_table_creator(const char *id, uint32_t creator_rev,
+                            uint32_t oem_rev);
 void acpi_table_begin(AcpiTable *desc, GArray *array);
 
 /**

@@ -326,6 +326,15 @@ struct smbios_type_127 {
     struct smbios_structure_header header;
 } QEMU_PACKED;
 
+/* What the options do not set; NULL, or true for the VM bit, keeps the default */
+typedef struct SmbiosIdentity {
+    char *cpu_manufacturer, *cpu_version, *cpu_socket;
+    char *memory_manufacturer, *memory_part, *memory_serial, *memory_slot;
+    bool vm_bit;
+    bool hardware_values; /* fields real firmware fills in and QEMU does not */
+} SmbiosIdentity;
+
+void smbios_set_identity(const SmbiosIdentity *id);
 bool smbios_validate_table(SmbiosEntryPointType ep_type, Error **errp);
 void smbios_add_usr_blob_size(size_t size);
 void smbios_entry_add(QemuOpts *opts, Error **errp);
