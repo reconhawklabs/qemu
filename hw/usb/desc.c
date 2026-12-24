@@ -592,6 +592,7 @@ const char *usb_desc_get_string(USBDevice *dev, uint8_t index)
 int usb_desc_string(USBDevice *dev, int index, uint8_t *dest, size_t len)
 {
     uint8_t bLength, pos, i;
+    const USBDesc *desc;
     const char *str;
 
     if (len < 4) {
@@ -607,9 +608,16 @@ int usb_desc_string(USBDevice *dev, int index, uint8_t *dest, size_t len)
         return 4;
     }
 
-    str = usb_desc_get_string(dev, index);
+    desc = usb_device_get_usb_desc(dev);
+    if (dev->id_manufacturer && index == desc->id.iManufacturer) {
+        str = dev->id_manufacturer;
+    } else if (dev->id_product_name && index == desc->id.iProduct) {
+        str = dev->id_product_name;
+    } else {
+        str = usb_desc_get_string(dev, index);
+    }
     if (str == NULL) {
-        str = usb_device_get_usb_desc(dev)->str[index];
+        str = desc->str[index];
         if (str == NULL) {
             return 0;
         }
@@ -632,6 +640,7 @@ int usb_desc_get_descriptor(USBDevice *dev, USBPacket *p,
     bool msos = (dev->flags & (1 << USB_DEV_FLAG_MSOS_DESC_IN_USE));
     const USBDesc *desc = usb_device_get_usb_desc(dev);
     const USBDescDevice *other_dev;
+    USBDescID id;
     size_t buflen = USB_DESC_MAX_LEN;
     g_autofree uint8_t *buf = g_malloc(buflen);
     uint8_t type = value >> 8;
@@ -651,7 +660,13 @@ int usb_desc_get_descriptor(USBDevice *dev, USBPacket *p,
 
     switch(type) {
     case USB_DT_DEVICE:
-        ret = usb_desc_device(&desc->id, dev->device, msos, buf, buflen);
+        id = desc->id;
+        id.idVendor = dev->id_vendor ?: id.idVendor;
+        id.idProduct = dev->id_product ?: id.idProduct;
+        if (!dev->id_has_serial) {
+            id.iSerialNumber = 0;
+        }
+        ret = usb_desc_device(&id, dev->device, msos, buf, buflen);
         trace_usb_desc_device(dev->addr, len, ret);
         break;
     case USB_DT_CONFIG:

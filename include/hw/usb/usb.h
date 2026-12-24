@@ -229,6 +229,12 @@ struct USBDevice {
     USBPort *port;
     char *port_path;
     char *serial;
+    /* Identity shown to the guest; NULL or 0 keeps the device's own value */
+    char *id_manufacturer;
+    char *id_product_name;
+    uint16_t id_vendor;
+    uint16_t id_product;
+    bool id_has_serial;
     void *opaque;
     uint32_t flags;
 

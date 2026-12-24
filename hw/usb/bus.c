@@ -23,6 +23,11 @@ static const Property usb_props[] = {
     DEFINE_PROP_STRING("serial", USBDevice, serial),
     DEFINE_PROP_BIT("msos-desc", USBDevice, flags,
                     USB_DEV_FLAG_MSOS_DESC_ENABLE, true),
+    DEFINE_PROP_STRING("x-manufacturer", USBDevice, id_manufacturer),
+    DEFINE_PROP_STRING("x-product", USBDevice, id_product_name),
+    DEFINE_PROP_UINT16("x-vendor-id", USBDevice, id_vendor, 0),
+    DEFINE_PROP_UINT16("x-product-id", USBDevice, id_product, 0),
+    DEFINE_PROP_BOOL("x-serial-number", USBDevice, id_has_serial, true),
     DEFINE_PROP_STRING("pcap", USBDevice, pcap_filename),
 };
 
