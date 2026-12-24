@@ -50,6 +50,7 @@ struct CRBState {
 
     TPMPPI ppi;
 
+    uint16_t id_vendor;
     bool cap_chunk;
     bool allow_chunk_migration;
     Error *migration_blocker;
@@ -411,6 +412,7 @@ static const VMStateDescription vmstate_tpm_crb = {
 static const Property tpm_crb_properties[] = {
     DEFINE_PROP_TPMBE("tpmdev", CRBState, tpmbe),
     DEFINE_PROP_BOOL("cap-chunk", CRBState, cap_chunk, true),
+    DEFINE_PROP_UINT16("x-vendor-id", CRBState, id_vendor, PCI_VENDOR_ID_IBM),
     DEFINE_PROP_BOOL("x-allow-chunk-migration", CRBState,
                      allow_chunk_migration, true),
 };
@@ -450,7 +452,7 @@ static void tpm_crb_reset(void *dev)
     ARRAY_FIELD_DP32(s->regs, CRB_INTF_ID,
                      RID, 0b0000);
     ARRAY_FIELD_DP32(s->regs, CRB_INTF_ID2,
-                     VID, PCI_VENDOR_ID_IBM);
+                     VID, s->id_vendor);
 
     s->regs[R_CRB_CTRL_CMD_SIZE] = CRB_CTRL_CMD_SIZE;
     s->regs[R_CRB_CTRL_CMD_LADDR] = TPM_CRB_ADDR_BASE + A_CRB_DATA_BUFFER;
