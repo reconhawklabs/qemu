@@ -60,6 +60,7 @@ struct FWCfgState {
     /*< public >*/
 
     uint16_t file_slots;
+    char *signature; /* 8 characters; item FW_CFG_SIGNATURE shows the first 4 */
     FWCfgEntry *entries[2];
     int *entry_order;
     FWCfgFiles *files;

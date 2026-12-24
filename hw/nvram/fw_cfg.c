@@ -56,7 +56,7 @@
 #define FW_CFG_DMA_CTL_SELECT  0x08
 #define FW_CFG_DMA_CTL_WRITE   0x10
 
-#define FW_CFG_DMA_SIGNATURE 0x51454d5520434647ULL /* "QEMU CFG" */
+#define FW_CFG_DEFAULT_SIGNATURE "QEMU CFG"
 
 struct FWCfgEntry {
     uint32_t len;
@@ -441,8 +441,10 @@ static void fw_cfg_dma_transfer(FWCfgState *s)
 static uint64_t fw_cfg_dma_mem_read(void *opaque, hwaddr addr,
                                     unsigned size)
 {
+    FWCfgState *s = opaque;
+
     /* Return a signature value (and handle various read sizes) */
-    return extract64(FW_CFG_DMA_SIGNATURE, (8 - addr - size) * 8, size * 8);
+    return extract64(ldq_be_p(s->signature), (8 - addr - size) * 8, size * 8);
 }
 
 static void fw_cfg_dma_mem_write(void *opaque, hwaddr addr,
@@ -989,6 +991,8 @@ static void fw_cfg_machine_ready(struct Notifier *n, void *data)
 
 static const Property fw_cfg_properties[] = {
     DEFINE_PROP_BOOL("acpi-mr-restore", FWCfgState, acpi_mr_restore, true),
+    /* The firmware has to look for the same one */
+    DEFINE_PROP_STRING("x-signature", FWCfgState, signature),
 };
 
 static void fw_cfg_common_realize(DeviceState *dev, Error **errp)
@@ -1002,7 +1006,13 @@ static void fw_cfg_common_realize(DeviceState *dev, Error **errp)
         return;
     }
 
-    fw_cfg_add_bytes(s, FW_CFG_SIGNATURE, (char *)"QEMU", 4);
+    if (!s->signature) {
+        s->signature = g_strdup(FW_CFG_DEFAULT_SIGNATURE);
+    } else if (strlen(s->signature) != 8) {
+        error_setg(errp, "x-signature must have 8 characters");
+        return;
+    }
+    fw_cfg_add_bytes(s, FW_CFG_SIGNATURE, s->signature, 4);
     fw_cfg_add_bytes(s, FW_CFG_UUID, &qemu_uuid, 16);
     fw_cfg_add_i16(s, FW_CFG_NOGRAPHIC, (uint16_t)!machine->enable_graphics);
     fw_cfg_add_i16(s, FW_CFG_BOOT_MENU, (uint16_t)(machine->boot_config.has_menu && machine->boot_config.menu));

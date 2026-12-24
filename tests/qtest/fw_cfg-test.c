@@ -40,6 +40,30 @@ static void test_fw_cfg_signature(void)
     qtest_quit(s);
 }
 
+/* Item 0 and the DMA register (port 0x514, big endian) both follow x-signature */
+static void check_signature(const char *args, const char *expected)
+{
+    QTestState *s = qtest_init(args);
+    QFWCFG *fw_cfg = pc_fw_cfg_init(s);
+    char item[4], dma[8];
+    int i;
+
+    qfw_cfg_get(fw_cfg, FW_CFG_SIGNATURE, item, sizeof(item));
+    for (i = 0; i < 8; i++) {
+        dma[i] = qtest_inb(s, 0x514 + i);
+    }
+    g_assert_cmpmem(item, 4, expected, 4);
+    g_assert_cmpmem(dma, 8, expected, 8);
+    pc_fw_cfg_uninit(fw_cfg);
+    qtest_quit(s);
+}
+
+static void test_fw_cfg_signature_property(void)
+{
+    check_signature("", "QEMU CFG");
+    check_signature("-global fw_cfg_io.x-signature=ABCDEFGH", "ABCDEFGH");
+}
+
 static void test_fw_cfg_id(void)
 {
     QFWCFG *fw_cfg;
@@ -238,6 +262,7 @@ int main(int argc, char **argv)
     g_test_init(&argc, &argv, NULL);
 
     qtest_add_func("fw_cfg/signature", test_fw_cfg_signature);
+    qtest_add_func("fw_cfg/signature_property", test_fw_cfg_signature_property);
     qtest_add_func("fw_cfg/id", test_fw_cfg_id);
     qtest_add_func("fw_cfg/uuid", test_fw_cfg_uuid);
     qtest_add_func("fw_cfg/ram_size", test_fw_cfg_ram_size);
